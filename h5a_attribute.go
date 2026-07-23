@@ -85,25 +85,39 @@ func (s *Attribute) Read(data interface{}, dtype *Datatype) error {
 		addr = unsafe.Pointer(v.UnsafeAddr())
 
 	case reflect.String:
-		dtAttr, err := copyDatatype(s.GetType().id)
-		if err != nil {
+		dtypeID := C.H5Aget_type(s.id)
+		if err := checkID(dtypeID); err != nil {
 			return fmt.Errorf("hdf5: could not access attribute datatype: %v", err)
 		}
+		dtAttr := NewDatatype(dtypeID)
 		defer dtAttr.Close()
 
 		dtype = dtAttr
 		dlen := dtype.Size()
-		cstr := (*C.char)(unsafe.Pointer(C.malloc(C.size_t(uint(unsafe.Sizeof(byte(0))) * (dlen + 1)))))
-		defer C.free(unsafe.Pointer(cstr))
-		switch {
-		case C.H5Tis_variable_str(dtAttr.Identifier.id) != 0:
+		if C.H5Tis_variable_str(dtype.id) > 0 {
+			var cstr *C.char
 			addr = unsafe.Pointer(&cstr)
-		default:
-			addr = unsafe.Pointer(cstr)
+			if err := h5err(C.H5Aread(s.id, dtype.id, addr)); err != nil {
+				return err
+			}
+			if cstr != nil {
+				defer C.H5free_memory(unsafe.Pointer(cstr))
+				v.SetString(C.GoString(cstr))
+			}
+			return nil
 		}
-		defer func() {
-			v.SetString(C.GoString(cstr))
-		}()
+
+		cstr := (*C.char)(C.calloc(C.size_t(dlen+1), 1))
+		if cstr == nil {
+			return fmt.Errorf("hdf5: could not allocate string buffer")
+		}
+		defer C.free(unsafe.Pointer(cstr))
+		addr = unsafe.Pointer(cstr)
+		if err := h5err(C.H5Aread(s.id, dtype.id, addr)); err != nil {
+			return err
+		}
+		v.SetString(C.GoString(cstr))
+		return nil
 
 	default:
 		addr = unsafe.Pointer(v.UnsafeAddr())
@@ -124,9 +138,21 @@ func (s *Attribute) Write(data interface{}, dtype *Datatype) error {
 		addr = unsafe.Pointer(v.UnsafeAddr())
 
 	case reflect.String:
-		str := C.CString(v.String())
-		defer C.free(unsafe.Pointer(str))
-		addr = unsafe.Pointer(&str)
+		if C.H5Tis_variable_str(dtype.id) > 0 {
+			str := C.CString(v.String())
+			defer C.free(unsafe.Pointer(str))
+			addr = unsafe.Pointer(&str)
+		} else {
+			size := int(dtype.Size())
+			if v.Len() > size {
+				return fmt.Errorf("hdf5: string length %d exceeds fixed datatype size %d", v.Len(), size)
+			}
+			buffer := make([]byte, size)
+			copy(buffer, v.String())
+			cstr := C.CBytes(buffer)
+			defer C.free(cstr)
+			addr = cstr
+		}
 
 	case reflect.Ptr:
 		addr = unsafe.Pointer(v.Pointer())

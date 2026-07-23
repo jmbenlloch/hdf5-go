@@ -6,37 +6,41 @@ package main_test
 
 import (
 	"bytes"
-	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 )
 
 func TestTableRWCmd(t *testing.T) {
-	const fname = "ex_table_01.h5"
-	func() {
-		stdout := new(bytes.Buffer)
-		cmd := exec.Command("test-go-table-01")
-		cmd.Stdout = stdout
-		cmd.Stderr = stdout
-		cmd.Stdin = os.Stdin
+	tempDir := t.TempDir()
+	writer := filepath.Join(tempDir, "test-go-table-01")
+	reader := filepath.Join(tempDir, "test-go-table-01-readback")
 
-		err := cmd.Run()
-		if err != nil {
-			t.Fatalf("error: %v\n%s\n", err, string(stdout.Bytes()))
-		}
-	}()
+	buildCommand(t, writer, ".")
+	buildCommand(t, reader, "../test-go-table-01-readback")
+	runCommand(t, tempDir, writer)
+	runCommand(t, tempDir, reader)
+}
 
-	func() {
-		stdout := new(bytes.Buffer)
-		cmd := exec.Command("test-go-table-01-readback")
-		cmd.Stdout = stdout
-		cmd.Stderr = stdout
-		cmd.Stdin = os.Stdin
+func buildCommand(t *testing.T, output, pkg string) {
+	t.Helper()
+	stdout := new(bytes.Buffer)
+	cmd := exec.Command("go", "build", "-buildvcs=false", "-o", output, pkg)
+	cmd.Stdout = stdout
+	cmd.Stderr = stdout
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("build failed: %v\n%s\n", err, stdout.String())
+	}
+}
 
-		err := cmd.Run()
-		if err != nil {
-			t.Fatalf("error: %v\n%s\n", err, string(stdout.Bytes()))
-		}
-	}()
-	os.Remove(fname)
+func runCommand(t *testing.T, dir, executable string) {
+	t.Helper()
+	stdout := new(bytes.Buffer)
+	cmd := exec.Command(executable)
+	cmd.Dir = dir
+	cmd.Stdout = stdout
+	cmd.Stderr = stdout
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("command failed: %v\n%s\n", err, stdout.String())
+	}
 }

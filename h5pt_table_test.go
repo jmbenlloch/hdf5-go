@@ -37,7 +37,8 @@ type particle struct {
 func testTable(t *testing.T, dType interface{}, data ...interface{}) {
 	var table *Table
 
-	typeString := reflect.TypeOf(data).String()
+	elementType := reflect.TypeOf(data[0])
+	typeString := elementType.String()
 
 	// create a new file using default properties
 	f, err := CreateFile(fname, F_ACC_TRUNC)
@@ -73,14 +74,18 @@ func testTable(t *testing.T, dType interface{}, data ...interface{}) {
 
 	// iterate through packets
 	for i := 0; i != n; i++ {
-		p := make([]interface{}, 1)
-		if err = table.Next(&p); err != nil {
+		packet := reflect.New(reflect.SliceOf(elementType))
+		packet.Elem().Set(reflect.MakeSlice(packet.Elem().Type(), 1, 1))
+		if err = table.Next(packet.Interface()); err != nil {
 			t.Fatalf("Next failed for %s: %s", typeString, err)
+		}
+		got := packet.Elem().Index(0).Interface()
+		if !reflect.DeepEqual(got, data[i]) {
+			t.Fatalf("Next returned different data for %s.\ngot= %#v\nwant=%#v", typeString, got, data[i])
 		}
 	}
 
-	// For now just conduct the "old" test case // FIXME(TacoVox)
-	if reflect.TypeOf(data).String() != "[]hdf5.particle" {
+	if elementType != reflect.TypeOf(particle{}) {
 		return
 	}
 
@@ -93,8 +98,12 @@ func testTable(t *testing.T, dType interface{}, data ...interface{}) {
 		t.Fatalf("ReadPackets failed for %s: %s", typeString, err)
 	}
 
-	if !reflect.DeepEqual(readdata, data) {
-		t.Fatalf("Data differs for %s.\ngot= %#v\nwant=%#v\n", typeString, readdata, data)
+	expected := make([]particle, len(data))
+	for i := range data {
+		expected[i] = data[i].(particle)
+	}
+	if !reflect.DeepEqual(readdata, expected) {
+		t.Fatalf("Data differs for %s.\ngot= %#v\nwant=%#v\n", typeString, readdata, expected)
 	}
 }
 
@@ -255,15 +264,21 @@ func TestPTableBasic(t *testing.T) {
 		true,
 	)
 
-	// STRING
-	testTable(t, T_GO_STRING, "zero")
+	// Fixed-length strings
+	testTable(t, T_GO_STRING, fixedString("zero"))
 	testTable(t, T_GO_STRING,
-		"one",
-		"two",
-		"three",
-		"four",
-		"five",
-		"six",
-		"seven",
+		fixedString("one"),
+		fixedString("two"),
+		fixedString("three"),
+		fixedString("four"),
+		fixedString("five"),
+		fixedString("six"),
+		fixedString("seven"),
 	)
+}
+
+func fixedString(value string) [20]byte {
+	var result [20]byte
+	copy(result[:], value)
+	return result
 }

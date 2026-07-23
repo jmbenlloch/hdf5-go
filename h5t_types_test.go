@@ -100,11 +100,11 @@ func TestArrayDatatype(t *testing.T) {
 
 func TestStructDatatype(t *testing.T) {
 	test := struct {
-		a int32
-		b string
-		c struct {
-			a int32
-			b string
+		a    int32
+		bStr [20]byte `b`
+		c    struct {
+			a    int32
+			bStr [20]byte `b`
 		}
 	}{}
 
@@ -148,8 +148,11 @@ func TestStructDatatype(t *testing.T) {
 			if dt.MemberClass(idx) != class {
 				t.Errorf("wrong TypeClass: got %v, want %v", dt.MemberClass(idx), class)
 			}
-			_, err := dt.MemberType(idx)
+			memberType, err := dt.MemberType(idx)
 			if err != nil {
+				t.Fatal(err)
+			}
+			if err := memberType.Close(); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -167,7 +170,7 @@ func TestStructDatatype(t *testing.T) {
 
 		// Pack the datatype, otherwise offsets are implementation defined
 		dt.Pack()
-		memberOffsets := []int{0, 4, 12}
+		memberOffsets := []int{0, 4, 24}
 		for idx, offset := range memberOffsets {
 			if dt.MemberOffset(idx) != offset {
 				t.Errorf("wrong offset: got %d, want %d", dt.MemberOffset(idx), offset)

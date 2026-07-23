@@ -33,7 +33,7 @@ func TestWriteAttribute(t *testing.T) {
 	}
 	defer dset.Close()
 
-	strVal := "I am a string attribute"
+	strVal := "string attribute"
 	intVal := 42
 	fltVal := 1.234
 	arrVal := [3]byte{128, 0, 255}
