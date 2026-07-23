@@ -129,19 +129,10 @@ func (g *CommonFG) OpenGroup(name string) (*Group, error) {
 // OpenDataset opens and returns a named Dataset. The returned
 // dataset must be closed by the user when it is no longer needed.
 func (g *CommonFG) OpenDataset(name string) (*Dataset, error) {
-	c_name := C.CString(name)
-	defer C.free(unsafe.Pointer(c_name))
-
-	hid := C.H5Dopen2(g.id, c_name, P_DEFAULT.id)
-	if err := checkID(hid); err != nil {
-		return nil, err
-	}
-	return newDataset(hid, nil), nil
+	return g.openDataset(name, P_DEFAULT)
 }
 
-// OpenDatasetWith opens and returns a named Dataset with a user-defined PropList.
-// The returned dataset must be closed by the user when it is no longer needed.
-func (g *CommonFG) OpenDatasetWith(name string, dapl *PropList) (*Dataset, error) {
+func (g *CommonFG) openDataset(name string, dapl *PropList) (*Dataset, error) {
 	c_name := C.CString(name)
 	defer C.free(unsafe.Pointer(c_name))
 
@@ -149,7 +140,19 @@ func (g *CommonFG) OpenDatasetWith(name string, dapl *PropList) (*Dataset, error
 	if err := checkID(hid); err != nil {
 		return nil, err
 	}
-	return newDataset(hid, nil), nil
+
+	dtypeID := C.H5Dget_type(hid)
+	if err := checkID(dtypeID); err != nil {
+		_ = h5err(C.H5Dclose(hid))
+		return nil, err
+	}
+	return newDataset(hid, NewDatatype(dtypeID)), nil
+}
+
+// OpenDatasetWith opens and returns a named Dataset with a user-defined PropList.
+// The returned dataset must be closed by the user when it is no longer needed.
+func (g *CommonFG) OpenDatasetWith(name string, dapl *PropList) (*Dataset, error) {
+	return g.openDataset(name, dapl)
 }
 
 // NumObjects returns the number of objects in the Group.

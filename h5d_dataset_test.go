@@ -6,9 +6,89 @@ package hdf5
 
 import (
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
+
+func TestOpenDatasetReadClose(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "open-dataset.h5")
+
+	f, err := CreateFile(filename, F_ACC_TRUNC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	space, err := CreateSimpleDataspace([]uint{1}, []uint{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dset, err := f.CreateDataset("values", T_STD_U32LE, space)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := uint32(42)
+	if err := dset.Write(&want); err != nil {
+		t.Fatal(err)
+	}
+	if err := dset.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := space.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name string
+		open func(*File) (*Dataset, error)
+	}{
+		{
+			name: "default access properties",
+			open: func(f *File) (*Dataset, error) {
+				return f.OpenDataset("values")
+			},
+		},
+		{
+			name: "custom access properties",
+			open: func(f *File) (*Dataset, error) {
+				dapl, err := NewPropList(P_DATASET_ACCESS)
+				if err != nil {
+					return nil, err
+				}
+				defer dapl.Close()
+				return f.OpenDatasetWith("values", dapl)
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f, err := OpenFile(filename, F_ACC_RDONLY)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dset, err := test.open(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got uint32
+			if err := dset.Read(&got); err != nil {
+				t.Fatal(err)
+			}
+			if got != want {
+				t.Fatalf("unexpected value: got %d, want %d", got, want)
+			}
+			if err := dset.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
 
 func createDataset1(t *testing.T) error {
 	// create a file with a single 5x20 dataset
