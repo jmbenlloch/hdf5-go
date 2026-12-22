@@ -6,22 +6,27 @@ package main_test
 
 import (
 	"bytes"
-	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 )
 
 func TestCpxCmpd(t *testing.T) {
-	const fname = "SDScompound.h5"
+	executable := filepath.Join(t.TempDir(), "test-go-cpxcmpd")
 	stdout := new(bytes.Buffer)
-	cmd := exec.Command("test-go-cpxcmpd")
+	cmd := exec.Command("go", "build", "-buildvcs=false", "-o", executable, ".")
 	cmd.Stdout = stdout
 	cmd.Stderr = stdout
-	cmd.Stdin = os.Stdin
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("build failed: %v\n%s\n", err, stdout.String())
+	}
 
-	err := cmd.Run()
-	if err != nil {
+	cmd = exec.Command(executable)
+	cmd.Dir = t.TempDir()
+	stdout.Reset()
+	cmd.Stdout = stdout
+	cmd.Stderr = stdout
+	if err := cmd.Run(); err != nil {
 		t.Fatalf("error: %v\n%s\n", err, string(stdout.Bytes()))
 	}
-	os.Remove(fname)
 }

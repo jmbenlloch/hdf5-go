@@ -16,7 +16,7 @@ import (
 	"reflect"
 	"unsafe"
 
-	"gonum.org/v1/hdf5/cmem"
+	"github.com/next-exp/hdf5-go/cmem"
 )
 
 // Table is an hdf5 packet-table.

@@ -7,7 +7,7 @@ package main
 import (
 	"fmt"
 
-	"gonum.org/v1/hdf5"
+	"github.com/next-exp/hdf5-go"
 )
 
 const (
@@ -21,11 +21,11 @@ const (
 )
 
 type s1Type struct {
-	a int
-	b float32
-	c float64
-	d [3]int
-	e string
+	a    int
+	b    float32
+	c    float64
+	d    [3]int
+	eStr [20]byte
 }
 
 type s2Type struct {
@@ -48,8 +48,8 @@ func main() {
 			b: float32(i * i),
 			c: 1. / (float64(i) + 1),
 			d: [...]int{i, i * 2, i * 3},
-			e: fmt.Sprintf("--%d--", i),
 		}
+		copy(s1[i].eStr[:], fmt.Sprintf("--%d--", i))
 		//s1[i].d = []float64{float64(i), float64(2*i), 3.*i}}
 	}
 	fmt.Printf(":: data: %v\n", s1)
